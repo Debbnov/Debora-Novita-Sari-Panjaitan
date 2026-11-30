@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mesin Inspeksi Audit Siklus Penjualan Interaktif — PT NDU</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-outer: #0b111a;
+      --bg-panel: #131c29;
+      --bg-card: #182334;
+      --bg-card-active: #1f2e44;
+      --border-dim: #243247;
+      --cyan-glow: #38bdf8;
+      --amber-gold: #fbbf24;
+      --emerald-ok: #34d399;
+      --rose-err: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-outer);
+      color: #e2e8f0;
+      font-family: 'IBM Plex Sans', sans-serif;
+      min-height: 100vh;
+    }
+
+    .font-mono-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cyber-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .station-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
+    }
+
+    .station-card:hover {
+      background-color: var(--bg-card-active);
+      border-color: #3b5275;
+      transform: translateY(-1px);
+    }
+
+    .station-card.is-active {
+      background-color: #1c2c42;
+      border: 1.5px solid var(--amber-gold);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.16);
+    }
+
+    /* Isometric SVG interactive blocks */
+    .iso-module {
+      cursor: pointer;
+      transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+    }
+
+    .iso-module:hover {
+      filter: brightness(1.12);
+    }
+
+    .iso-module.is-selected {
+      transform: translateY(-10px);
+      filter: drop-shadow(0 12px 16px rgba(56, 189, 248, 0.28));
+    }
+
+    @keyframes pulseBeacon {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .beacon-pulse {
+      animation: pulseBeacon 1.8s infinite ease-in-out;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+
+    .conduit-flow {
+      stroke-dasharray: 6 6;
+      animation: flowDash 1.1s linear infinite;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 flex flex-col justify-between">
+
+  <div class="max-w-7xl w-full mx-auto space-y-4">
+
+    <!-- TOP TITLE BAR (Matching reference header) -->
+    <header class="cyber-panel px-4 sm:px-6 py-4 text-center relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#38bdf8] to-transparent opacity-70"></div>
+      <h1 class="text-lg sm:text-2xl font-bold tracking-wide text-[#38bdf8] uppercase">
+        MESIN INSPEKSI AUDIT SIKLUS PENJUALAN <span class="text-white font-medium normal-case">Interaktif</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-1">
+        Simulasi Visual Prosedur Uji Substantif &amp; Pengendalian PT Nusantara Distribusi Utama (2023)
+      </p>
+
+      <!-- Interactive Control Bar -->
+      <div class="mt-3 pt-3 border-t border-[#243247] flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <button id="btn-coso-mode" onclick="toggleCosoMode()" class="px-3 py-1.5 rounded text-xs font-mono-num font-semibold bg-[#182334] hover:bg-[#223149] border border-[#38bdf8]/50 text-[#38bdf8] transition flex items-center gap-1.5">
+          <span id="coso-dot" class="w-2 h-2 rounded-full bg-[#f87171]"></span>
+          <span id="coso-btn-text">Mode: ERP Eksisting (Bypass Aktif)</span>
+        </button>
+        <button id="btn-auto-cycle" onclick="toggleAutoScan()" class="px-3 py-1.5 rounded text-xs font-mono-num bg-[#182334] hover:bg-[#223149] border border-[#243247] text-slate-300 transition">
+          ▶ Auto-Scan Stasiun
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 2-COLUMN WORKSPACE (Left: Isometric Platform, Right: Stations + Live Audit Readout) -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- LEFT COLUMN (7 cols): 3D ISOMETRIC PLATFORM -->
+      <section class="lg:col-span-7 cyber-panel p-4 sm:p-5 flex flex-col justify-between relative">
+        <div class="flex items-center justify-between text-[11px] font-mono-num text-slate-400">
+          <span>PLATFORM UJI ISOMETRIK 30° · BERKAS A2-NDU-2023</span>
+          <span id="active-station-pill" class="px-2 py-0.5 rounded bg-[#182334] border border-[#fbbf24]/50 text-[#fbbf24]">
+            FOKUS: STASIUN 01
+          </span>
+        </div>
+
+        <!-- SVG Isometric Machine Stage -->
+        <div class="w-full my-2 flex items-center justify-center">
+          <svg id="iso-machine-svg" viewBox="40 25 560 410" class="w-full h-auto max-h-[430px]" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram isometrik 4 modul inspeksi audit siklus penjualan">
+            <defs>
+              <!-- Subtle ambient glow under platform -->
+              <radialGradient id="platformGlow" cx="50%" cy="55%" r="48%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#0b111a" stop-opacity="0" />
+              </radialGradient>
+              <!-- Top-left directional light gradients for each 3D block -->
+              <linearGradient id="baseTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1e293b" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+            </defs>
+
+            <!-- Ambient glow -->
+            <ellipse cx="320" cy="245" rx="235" ry="135" fill="url(#platformGlow)" />
+
+            <!-- ========================================================= -->
+            <!-- BASE ISOMETRIC SLAB (Dark Slate Platform)                 -->
+            <!-- ========================================================= -->
+            <g id="iso-base-platform">
+              <!-- Bottom shadow -->
+              <polygon points="320,128 530,248 320,368 110,248" fill="#06090f" opacity="0.85" transform="translate(0, 14)" />
+              <!-- Left thickness face -->
+              <polygon points="110,240 320,360 320,382 110,262" fill="#0f172a" stroke="#1e293b" stroke-width="1" />
+              <!-- Right thickness face -->
+              <polygon points="530,240 320,360 320,382 530,262" fill="#090d16" stroke="#1e293b" stroke-width="1" />
+              <!-- Top platform deck -->
+              <polygon points="320,120 530,240 320,360 110,240" fill="url(#baseTopGrad)" stroke="#334155" stroke-width="1.2" />
+
+              <!-- Isometric grid lines on deck -->
+              <g stroke="#243247" stroke-width="0.7" opacity="0.75">
+                <line x1="162.5" y1="210" x2="372.5" y2="330" />
+                <line x1="215" y1="180" x2="425" y2="300" />
+                <line x1="267.5" y1="150" x2="477.5" y2="270" />
+                <line x1="477.5" y1="210" x2="267.5" y2="330" />
+                <line x1="425" y1="180" x2="215" y2="300" />
+                <line x1="372.5" y1="150" x2="162.5" y2="270" />
+              </g>
+
+              <!-- Data Conduit Tracks connecting the 4 modules -->
+              <path d="M 225,232 L 295,192 L 395,248 L 315,294 Z" fill="none" stroke="#1e293b" stroke-width="5" />
+              <path id="animated-conduit" d="M 225,232 L 295,192 L 395,248 L 315,294 Z" fill="none" stroke="#38bdf8" stroke-width="1.6" class="conduit-flow" />
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- MODULE 2 (TOP / CYAN): Kontrol 3-Way Match (INV-9015)     -->
+            <!-- ========================================================= -->
+            <g id="iso-mod-2" class="iso-module" onclick="selectStation(2)">
+              <!-- Left face -->
+              <polygon points="262,175 305,200 305,222 262,197" fill="#0284c7" stroke="#0c4a6e" stroke-width="0.8" />
+              <!-- Right face -->
+              <polygon points="352,173 305,200 305,222 352,195" fill="#0369a1" stroke="#0c4a6e" stroke-width="0.8" />
+              <!-- Top face -->
+              <polygon points="309,148 352,173 305,200 262,175" fill="#38bdf8" stroke="#bae6fd" stroke-width="0.9" />
+              <!-- 3-Way Match Mini Pins (CO, BL, INV) -->
+              <rect x="292" y="166" width="6" height="10" rx="1" fill="#f8fafc" />
+              <rect x="304" y="162" width="6" height="14" rx="1" fill="#fbbf24" />
+              <rect x="316" y="168" width="6" height="8" rx="1" fill="#f8fafc" />
+              <!-- Callout Label -->
+              <line x1="307" y1="154" x2="307" y2="124" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2" />
+              <text x="307" y="116" fill="#38bdf8" font-family="IBM Plex Sans" font-size="10.5" font-weight="600" text-anchor="middle">Kontrol 3-Way Match</text>
+              <text x="307" y="103" fill="#94a3b8" font-family="IBM Plex Mono" font-size="9" text-anchor="middle">INV-9015 · BL-7015</text>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- MODULE 1 (LEFT / ROYAL BLUE): Kontrol Limit Kredit        -->
+            <!-- ========================================================= -->
+            <g id="iso-mod-1" class="iso-module is-selected" onclick="selectStation(1)">
+              <!-- Left face -->
+              <polygon points="175,225 220,251 220,274 175,248" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="0.8" />
+              <!-- Right face -->
+              <polygon points="265,225 220,251 220,274 265,248" fill="#1e40af" stroke="#1e3a8a" stroke-width="0.8" />
+              <!-- Top face -->
+              <polygon points="220,199 265,225 220,251 175,225" fill="#3b82f6" stroke="#93c5fd" stroke-width="1" />
+              <!-- Gold Credit Lock Emblem on top -->
+              <ellipse cx="220" cy="224" rx="13" ry="8" fill="#f59e0b" stroke="#fef08a" stroke-width="1" />
+              <rect x="215" y="216" width="10" height="8" rx="1.5" fill="#fef08a" />
+              <!-- Callout Label -->
+              <line x1="220" y1="205" x2="220" y2="174" stroke="#fbbf24" stroke-width="1" stroke-dasharray="2 2" />
+              <text x="220" y="166" fill="#fbbf24" font-family="IBM Plex Sans" font-size="10.5" font-weight="600" text-anchor="middle">Kontrol Limit Kredit</text>
+              <text x="220" y="153" fill="#94a3b8" font-family="IBM Plex Mono" font-size="9" text-anchor="middle">CUST-004 · Bypass</text>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- MODULE 3 (RIGHT / CRIMSON RED): Jurnal Cutoff & Retur     -->
+            <!-- ========================================================= -->
+            <g id="iso-mod-3" class="iso-module" onclick="selectStation(3)">
+              <!-- Left face -->
+              <polygon points="345,232 402,265 402,292 345,259" fill="#dc2626" stroke="#7f1d1d" stroke-width="0.8" />
+              <!-- Right face -->
+              <polygon points="462,230 402,265 402,292 462,257" fill="#991b1b" stroke="#7f1d1d" stroke-width="0.8" />
+              <!-- Top face -->
+              <polygon points="405,197 462,230 402,265 345,232" fill="#ef4444" stroke="#fca5a5" stroke-width="1" />
+              <!-- Cutoff Sensor Mast & Rotating Gate -->
+              <line x1="402" y1="226" x2="402" y2="184" stroke="#f8fafc" stroke-width="2" />
+              <line x1="382" y1="196" x2="424" y2="196" stroke="#fbbf24" stroke-width="2" />
+              <circle cx="402" cy="184" r="4" fill="#f87171" class="beacon-pulse" />
+              <!-- Callout Label -->
+              <text x="438" y="176" fill="#f87171" font-family="IBM Plex Sans" font-size="10.5" font-weight="600" text-anchor="start">Jurnal Cutoff &amp; Retur</text>
+              <text x="438" y="163" fill="#94a3b8" font-family="IBM Plex Mono" font-size="9" text-anchor="start">AJE-01 · Rp 820 Jt</text>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- MODULE 4 (BOTTOM / VIOLET): Akumulasi Piutang Netto       -->
+            <!-- ========================================================= -->
+            <g id="iso-mod-4" class="iso-module" onclick="selectStation(4)">
+              <!-- Left face -->
+              <polygon points="262,282 312,311 312,336 262,307" fill="#7c3aed" stroke="#4c1d95" stroke-width="0.8" />
+              <!-- Right face -->
+              <polygon points="366,280 312,311 312,336 366,305" fill="#5b21b6" stroke="#4c1d95" stroke-width="0.8" />
+              <!-- Top face -->
+              <polygon points="316,251 366,280 312,311 262,282" fill="#8b5cf6" stroke="#ddd6fe" stroke-width="1" />
+              <!-- Glowing Ledger Core -->
+              <polygon points="315,268 330,277 315,286 300,277" fill="#fbbf24" class="beacon-pulse" />
+              <!-- Callout Label -->
+              <line x1="314" y1="318" x2="314" y2="346" stroke="#c4b5fd" stroke-width="1" stroke-dasharray="2 2" />
+              <text x="314" y="360" fill="#c4b5fd" font-family="IBM Plex Sans" font-size="10.5" font-weight="600" text-anchor="middle">Akumulasi Piutang Netto</text>
+              <text x="314" y="373" fill="#94a3b8" font-family="IBM Plex Mono" font-size="9" text-anchor="middle">Saldo Audited: Rp 3,550 M</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom Hint Caption (Matching reference) -->
+        <p class="text-center text-xs text-slate-400">
+          Klik modul pada platform isometrik untuk memeriksa prosedur &amp; temuan audit
+        </p>
+      </section>
+
+      <!-- RIGHT COLUMN (5 cols): STASIUN INSPEKSI AUDIT + LIVE AUDIT READOUT -->
+      <section class="lg:col-span-5 flex flex-col justify-between gap-4">
+
+        <!-- Stasiun Inspeksi Audit List (Cards 1 - 4) -->
+        <div class="cyber-panel p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-200 tracking-wide">Stasiun Inspeksi Audit</h2>
+            <span class="text-[11px] font-mono-num text-slate-400">4 PROSEDUR UTAMA</span>
+          </div>
+
+          <div id="station-cards-list" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Live Audit Readout Box (Matching bottom-right table in reference) -->
+        <div class="cyber-panel p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-[#38bdf8] tracking-wide">
+              Live Audit Readout (AJE 01–03)
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button onclick="toggleAllAje(true)" class="px-2 py-0.5 text-[11px] font-mono-num rounded bg-[#182334] hover:bg-[#223149] text-[#34d399] border border-[#34d399]/40">
+                Terapkan AJE
+              </button>
+              <button onclick="toggleAllAje(false)" class="px-2 py-0.5 text-[11px] font-mono-num rounded bg-[#182334] hover:bg-[#223149] text-slate-400 border border-[#243247]">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive AJE quick toggles -->
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono-num">
+            <label class="flex items-center gap-1.5 bg-[#182334] px-2 py-1.5 rounded border border-[#243247] cursor-pointer">
+              <input type="checkbox" id="chk-aje-1" checked onchange="recalcReadout()" class="accent-[#38bdf8]" />
+              <span>AJE-01 Cutoff</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-[#182334] px-2 py-1.5 rounded border border-[#243247] cursor-pointer">
+              <input type="checkbox" id="chk-aje-2" checked onchange="recalcReadout()" class="accent-[#38bdf8]" />
+              <span>AJE-02 Unbilled</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-[#182334] px-2 py-1.5 rounded border border-[#243247] cursor-pointer">
+              <input type="checkbox" id="chk-aje-3" checked onchange="recalcReadout()" class="accent-[#38bdf8]" />
+              <span>AJE-03 Retur</span>
+            </label>
+          </div>
+
+          <!-- High-contrast readout table -->
+          <div class="bg-[#0b111a] border border-[#243247] rounded-md p-3 space-y-2 text-xs sm:text-sm font-mono-num">
+            <div class="flex justify-between items-center">
+              <span class="text-slate-300 font-sans">Penjualan Unaudited</span>
+              <span class="text-white font-semibold" id="val-sales-un">Rp 12.850.000.000</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-300 font-sans">Koreksi AJE Netto</span>
+              <span class="text-[#f87171] font-semibold" id="val-aje-net">- Rp 300.000.000</span>
+            </div>
+            <div class="flex justify-between items-center pt-1.5 border-t border-[#1e293b]">
+              <span class="text-slate-200 font-sans font-medium">Penjualan Audited</span>
+              <span class="text-[#34d399] font-bold" id="val-sales-aud">Rp 12.550.000.000</span>
+            </div>
+            <div class="flex justify-between items-center pt-1.5 border-t border-[#1e293b]">
+              <span class="text-slate-300 font-sans">Piutang Audited (Bruto)</span>
+              <span class="text-[#38bdf8] font-semibold" id="val-ar-aud">Rp 3.550.000.000</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-300 font-sans">Penghapusan Piutang / CKP</span>
+              <span class="text-[#fbbf24] font-semibold" id="val-ckp">Rp 192.500.000</span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- BOTTOM DETAIL DRAWER (Dynamic narrative for selected station) -->
+    <section class="cyber-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 text-xs font-mono-num">
+          <span id="detail-badge" class="px-2 py-0.5 rounded bg-[#fbbf24]/20 text-[#fbbf24] font-semibold">STASIUN 01 · ASERSI OTORISASI &amp; VALUASI</span>
+          <span id="detail-ref" class="text-slate-400">Ref: Arens Bab 14 · Tabel 14-1</span>
+        </div>
+        <h3 id="detail-title" class="text-base font-semibold text-white">1. Kontrol Limit Kredit (CUST-004 &amp; CUST-003)</h3>
+        <p id="detail-body" class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
+          Manajer Penjualan melakukan override batas kredit tanpa otorisasi Departemen Kredit. Akibatnya, PT Nusantara Abadi (CUST-004) dan PT Teknologi Global (CUST-003) melampaui plafon kredit yang ditetapkan perusahaan.
+        </p>
+      </div>
+      <div class="shrink-0 bg-[#0b111a] border border-[#243247] px-4 py-2.5 rounded text-right font-mono-num">
+        <div class="text-[11px] text-slate-400">JURNAL PENYESUAIAN TERKAIT</div>
+        <div id="detail-aje-code" class="text-sm font-bold text-[#38bdf8] mt-0.5">AJE-02 &amp; AJE-03</div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const STATIONS = [
+      {
+        id: 1,
+        title: '1. Kontrol Limit Kredit (CUST-004)',
+        subtitle: 'Otorisasi Kredit & Plafon Piutang (Limit Rp 750 Jt vs Saldo)',
+        badge: 'STASIUN 01 · OTORISASI KREDIT (ARENS BAB 14)',
+        ref: 'Dokumen: CO-8810 & Buku Pembantu CUST-004',
+        detail: 'Pengujian walkthrough menemukan fitur override kredit aktif bagi Manajer Penjualan. Setelah pengakuan unbilled shipment Rp 210 jt (TRX-103), saldo PT Nusantara Abadi melonjak menjadi Rp 860 jt—melampaui batas kredit Rp 750 jt.',
+        cosoDetail: 'KONTROL COSO AKTIF: Fitur override Manajer Penjualan dikunci oleh ERP. Setiap pesanan di atas plafon otomatis tertahan untuk persetujuan Departemen Kredit independen.',
+        ajeCode: 'AJE-02 (Rp 210.000.000)'
+      },
+      {
+        id: 2,
+        title: '2. Kontrol 3-Way Match (INV-9015)',
+        subtitle: 'Pencocokan Customer Order, Bill of Lading (BL), & Faktur',
+        badge: 'STASIUN 02 · OCCURRENCE & COMPLETENESS',
+        ref: 'Dokumen: CO-8805, BL-7015, INV-9015 & BL-7018',
+        detail: 'Sistem ERP PT NDU mengizinkan penerbitan faktur tanpa nomor Surat Jalan (BL) tervalidasi, serta membiarkan pengiriman BL-7018 (15 Nov 2023) lolos tanpa penagihan hingga tutup buku.',
+        cosoDetail: 'KONTROL COSO AKTIF: Three-Way Match otomatis mengunci penerbitan faktur sebelum kuantitas dan nomor BL terkonfirmasi, serta memicu alarm harian untuk BL belum tertagih.',
+        ajeCode: 'AJE-01 & AJE-02'
+      },
+      {
+        id: 3,
+        title: '3. Lever Cutoff & Retur Sales (AJE-01/03)',
+        subtitle: 'Uji Pisah Batas 31/12 (BL 04/01/24) & Credit Memo CM-4011',
+        badge: 'STASIUN 03 · TIMING (CUTOFF) & FRAUD SA 240',
+        ref: 'Dokumen: INV-9015 (29/12/23) & CM-4011 (Rp 310 Jt)',
+        detail: 'Faktur INV-9015 Rp 820 jt diakui di 2023 padahal barang baru dikirim 4 Jan 2024 (Stock Opname BA-SO-3112). Selain itu, CM-4011 Rp 310 jt menghapus piutang CUST-003 tanpa Laporan Penerimaan Gudang.',
+        cosoDetail: 'KONTROL COSO AKTIF: Gerbang tanggal ERP menolak pencatatan pendapatan lintas periode fiskal, dan penerbitan Credit Memo wajib terhubung ke Receiving Report Gudang.',
+        ajeCode: 'AJE-01, AJE-01b & AJE-03'
+      },
+      {
+        id: 4,
+        title: '4. Akumulasi Piutang Netto (CKP)',
+        subtitle: 'Rekonsiliasi Saldo Piutang Usaha Audited & Penyisihan',
+        badge: 'STASIUN 04 · REALIZABLE VALUE & PRESENTATION',
+        ref: 'Buku Besar 1120 Piutang Usaha & 1121 CKP',
+        detail: 'Mengakumulasikan dampak bersih koreksi piutang (-Rp 820 jt cutoff + Rp 210 jt unbilled + Rp 310 jt pembatalan retur fiktif = -Rp 300 jt) sehingga Piutang Bruto turun dari Rp 3,850 M menjadi Rp 3,550 M.',
+        cosoDetail: 'KONTROL COSO AKTIF: Rekonsiliasi otomatis Buku Pembantu Piutang ke Buku Besar setiap akhir bulan mencegah selisih saldo dan mendeteksi akun lewat jatuh tempo lebih dini.',
+        ajeCode: 'Netto Piutang: -Rp 300.000.000'
+      }
+    ];
+
+    let activeStationId = 1;
+    let cosoMode = false;
+    let autoScanTimer = null;
+
+    function formatRupiah(num) {
+      const sign = num < 0 ? '- ' : '';
+      const abs = Math.abs(Math.round(num));
+      return `${sign}Rp ${abs.toLocaleString('id-ID')}`;
+    }
+
+    function renderStationCards() {
+      const container = document.getElementById('station-cards-list');
+      container.innerHTML = STATIONS.map(st => {
+        const isActive = st.id === activeStationId;
+        return `
+          <div onclick="selectStation(${st.id})" class="station-card p-3 ${isActive ? 'is-active' : ''}">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-semibold ${isActive ? 'text-[#fbbf24]' : 'text-slate-100'}">
+                ${st.title}
+              </h3>
+              <span class="text-[10px] font-mono-num px-1.5 py-0.5 rounded ${cosoMode ? 'bg-[#34d399]/20 text-[#34d399]' : 'bg-[#f87171]/20 text-[#f87171]'}">
+                ${cosoMode ? 'TERKUNCI' : 'ANOMALI'}
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-400 mt-1 leading-snug">
+              ${st.subtitle}
+            </p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectStation(id) {
+      activeStationId = id;
+      const st = STATIONS.find(s => s.id === id) || STATIONS[0];
+
+      // Update SVG isometric blocks highlight
+      [1, 2, 3, 4].forEach(num => {
+        const el = document.getElementById(`iso-mod-${num}`);
+        if (el) el.classList.toggle('is-selected', num === id);
+      });
+
+      document.getElementById('active-station-pill').textContent = `FOKUS: STASIUN 0${id}`;
+      document.getElementById('detail-badge').textContent = st.badge;
+      document.getElementById('detail-ref').textContent = st.ref;
+      document.getElementById('detail-title').textContent = st.title;
+      document.getElementById('detail-body').textContent = cosoMode ? st.cosoDetail : st.detail;
+      document.getElementById('detail-aje-code').textContent = st.ajeCode;
+
+      renderStationCards();
+    }
+
+    function toggleCosoMode() {
+      cosoMode = !cosoMode;
+      const dot = document.getElementById('coso-dot');
+      const txt = document.getElementById('coso-btn-text');
+      const conduit = document.getElementById('animated-conduit');
+
+      if (cosoMode) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#34d399]';
+        txt.textContent = 'Mode: Kontrol COSO Aktif (Terkunci)';
+        conduit.setAttribute('stroke', '#34d399');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-[#f87171]';
+        txt.textContent = 'Mode: ERP Eksisting (Bypass Aktif)';
+        conduit.setAttribute('stroke', '#38bdf8');
+      }
+
+      selectStation(activeStationId);
+    }
+
+    function toggleAutoScan() {
+      const btn = document.getElementById('btn-auto-cycle');
+      if (autoScanTimer) {
+        clearInterval(autoScanTimer);
+        autoScanTimer = null;
+        btn.textContent = '▶ Auto-Scan Stasiun';
+        btn.classList.remove('border-[#fbbf24]', 'text-[#fbbf24]');
+      } else {
+        btn.textContent = '⏸ Hentikan Scan';
+        btn.classList.add('border-[#fbbf24]', 'text-[#fbbf24]');
+        autoScanTimer = setInterval(() => {
+          const nextId = (activeStationId % 4) + 1;
+          selectStation(nextId);
+        }, 2400);
+      }
+    }
+
+    function toggleAllAje(state) {
+      document.getElementById('chk-aje-1').checked = state;
+      document.getElementById('chk-aje-2').checked = state;
+      document.getElementById('chk-aje-3').checked = state;
+      recalcReadout();
+    }
+
+    function recalcReadout() {
+      const aje1 = document.getElementById('chk-aje-1').checked;
+      const aje2 = document.getElementById('chk-aje-2').checked;
+      const aje3 = document.getElementById('chk-aje-3').checked;
+
+      const salesUnaudited = 12850000000;
+      const arUnaudited = 3850000000;
+      const ckp = 192500000;
+
+      // AJE-01: -820 jt penjualan & piutang
+      // AJE-02: +210 jt penjualan & piutang
+      // AJE-03: +310 jt pemulihan retur penjualan & piutang
+      const netAdj = (aje1 ? -820000000 : 0) + (aje2 ? 210000000 : 0) + (aje3 ? 310000000 : 0);
+      const salesAudited = salesUnaudited + netAdj;
+      const arAudited = arUnaudited + netAdj;
+
+      const adjEl = document.getElementById('val-aje-net');
+      adjEl.textContent = formatRupiah(netAdj);
+      adjEl.className = netAdj < 0
+        ? 'text-[#f87171] font-semibold'
+        : netAdj > 0
+          ? 'text-[#34d399] font-semibold'
+          : 'text-slate-400 font-semibold';
+
+      document.getElementById('val-sales-aud').textContent = formatRupiah(salesAudited);
+      document.getElementById('val-ar-aud').textContent = formatRupiah(arAudited);
+      document.getElementById('val-ckp').textContent = formatRupiah(ckp);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      selectStation(1);
+      recalcReadout();
+    });
+  </script>
+</body>
+</html>
